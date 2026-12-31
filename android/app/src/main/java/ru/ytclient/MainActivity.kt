@@ -16,12 +16,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import uniffi.ytcore.*
+
+/** Конфиг прокси по умолчанию: стратегия split-3 (подходит большинству провайдеров). */
+private const val DEFAULT_PROXY_CONFIG_JSON =
+    """{"listenIp":"127.0.0.1","listenPort":1080,"strategy":{"name":"split-3","mode":"split","splitPositions":[3],"ttl":8,"fakePackets":true}}"""
+private val DEFAULT_STRATEGY_ARGS = listOf("--split", "3")
 
 data class VideoRow(
     val id: String,
@@ -71,14 +79,27 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun YtApp() {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var tab by remember { mutableStateOf(0) }
     var query by remember { mutableStateOf("") }
     var rows by remember { mutableStateOf<List<VideoRow>>(emptyList()) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var playingUrl by remember { mutableStateOf<String?>(null) }
+    var proxyOn by remember { mutableStateOf(ProxyManager.isRunning()) }
 
     val baseUrl = "https://pipedapi.kavin.rocks"
+
+    // Автозапуск обхода DPI при старте приложения
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) {
+            val args = runCatching {
+                proxyArgs(DEFAULT_PROXY_CONFIG_JSON)
+            }.getOrDefault(DEFAULT_STRATEGY_ARGS)
+            ProxyManager.start(context, args)
+            proxyOn = ProxyManager.isRunning()
+        }
+    }
 
     fun doSearch() {
         busy = true; error = null
@@ -130,7 +151,7 @@ fun YtApp() {
         ) {
             Text("ytclient", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
             Text(
-                if (ProxyManager.isRunning()) "proxy: on" else "proxy: off",
+                if (proxyOn) "proxy: on" else "proxy: off",
                 style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -195,8 +216,19 @@ fun VideoList(rows: List<VideoRow>, onPlay: (String) -> Unit) {
 fun PlayerDialog(url: String, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val player = remember(url) {
+        // Весь медиатрафик идёт через локальный SOCKS-прокси byedpi
+        val proxyClient = OkHttpClient.Builder()
+            .proxy(java.net.Proxy(java.net.Proxy.Type.SOCKS, java.net.InetSocketAddress("127.0.0.1", 1080)))
+            .build()
+        val factory = DefaultDataSource.Factory(
+            context,
+            OkHttpDataSource.Factory(proxyClient),
+        )
         ExoPlayer.Builder(context).build().apply {
-            setMediaItem(MediaItem.fromUri(url))
+            setMediaSource(
+                ProgressiveMediaSource.Factory(factory)
+                    .createMediaSource(MediaItem.fromUri(url))
+            )
             prepare()
             playWhenReady = true
         }

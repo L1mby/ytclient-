@@ -12,7 +12,9 @@ pub struct PipedClient {
 impl PipedClient {
     pub fn new(base_url: &str) -> Self {
         Self {
-            agent: ureq::agent(),
+            agent: ureq::AgentBuilder::new()
+                .timeout(std::time::Duration::from_secs(10))
+                .build(),
             base_url: base_url.trim_end_matches('/').to_owned(),
         }
     }
