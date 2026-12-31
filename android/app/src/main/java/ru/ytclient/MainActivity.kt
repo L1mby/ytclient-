@@ -3,6 +3,7 @@ package ru.ytclient
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -10,19 +11,15 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.source.MergingMediaSource
-import androidx.media3.exoplayer.source.ProgressiveMediaSource
-import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.okhttp.OkHttpDataSource
-import androidx.media3.ui.PlayerView
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.MediaItem
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 import org.json.JSONObject
 import uniffi.ytcore.*
 
@@ -71,7 +68,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun YtApp() {
     val scope = rememberCoroutineScope()
@@ -83,6 +79,49 @@ fun YtApp() {
     var playingUrl by remember { mutableStateOf<String?>(null) }
 
     val baseUrl = "https://pipedapi.kavin.rocks"
+
+    fun doSearch() {
+        busy = true; error = null
+        scope.launch(Dispatchers.IO) {
+            try {
+                val json = searchVideos(baseUrl, query)
+                val parsed = parseRows(json)
+                withContext(Dispatchers.Main) { rows = parsed; busy = false }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) { error = e.message ?: e.toString(); busy = false }
+            }
+        }
+    }
+
+    fun play(id: String) {
+        busy = true; error = null
+        scope.launch(Dispatchers.IO) {
+            try {
+                val json = getVideoDetails(baseUrl, id)
+                val url = pickStreamUrl(json)
+                withContext(Dispatchers.Main) {
+                    busy = false
+                    if (url != null) playingUrl = url else error = "Нет доступных стримов"
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) { error = e.message ?: e.toString(); busy = false }
+            }
+        }
+    }
+
+    // Загрузка трендов при первом открытии вкладки
+    LaunchedEffect(tab) {
+        if (tab == 1 && rows.isEmpty()) {
+            busy = true; error = null
+            try {
+                val json = withContext(Dispatchers.IO) { trendingVideos(baseUrl, "RU") }
+                rows = parseRows(json)
+            } catch (e: Exception) {
+                error = e.message ?: e.toString()
+            }
+            busy = false
+        }
+    }
 
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -97,105 +136,39 @@ fun YtApp() {
         }
 
         TabRow(selectedTabIndex = tab) {
-            Tab(tab == 0, { tab = 0 }, { Text("Поиск") })
-            Tab(tab == 1, { tab = 1 }, { Text("Тренды") })
+            Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Поиск") })
+            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Тренды") })
         }
 
-        when (tab) {
-            0 -> SearchScreen(baseUrl, query, { query = it }, { rows = it }, { error = it }, { busy = it }, { playingUrl = it })
-            1 -> TrendingScreen(baseUrl, { rows = it }, { error = it }, { busy = it }, { playingUrl = it })
+        if (tab == 0) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                label = { Text("Поиск видео") },
+                modifier = Modifier.fillMaxWidth().padding(8.dp),
+            )
+            Button(
+                onClick = { doSearch() },
+                modifier = Modifier.align(Alignment.CenterHorizontally).padding(8.dp),
+            ) {
+                Text("Найти")
+            }
+        }
+
+        if (busy) {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
         }
 
         error?.let {
             Text(it, color = MaterialTheme.colorScheme.error, Modifier.padding(8.dp))
         }
 
-        if (busy) {
-            LinearProgressIndicator(Modifier.fillMaxWidth())
-        }
+        VideoList(rows) { id -> play(id) }
     }
 
-    playingUrl?.let { PlayerDialog(url = it, onDismiss = { playingUrl = null }) }
-}
-
-@Composable
-fun SearchScreen(
-    baseUrl: String,
-    query: String,
-    onQueryChange: (String) -> Unit,
-    onRows: (List<VideoRow>) -> Unit,
-    onError: (String?) -> Unit,
-    onBusy: (Boolean) -> Unit,
-    onPlay: (String) -> Unit,
-) {
-    Column(Modifier.fillMaxSize()) {
-        OutlinedTextField(
-            value = query,
-            onValueChange = onQueryChange,
-            label = { Text("Поиск видео") },
-            modifier = Modifier.fillMaxWidth().padding(8.dp),
-        )
-        Button(
-            onClick = {
-                onBusy(true)
-                scopeLaunch {
-                    val json = searchVideos(baseUrl, query)
-                    onRows(parseRows(json))
-                    onBusy(false)
-                }
-            },
-            Modifier.align(Alignment.CenterHorizontally).padding(8.dp),
-        ) {
-            Text("Найти")
-        }
-        VideoList(rows, onPlay)
+    playingUrl?.let { url ->
+        PlayerDialog(url = url, onDismiss = { playingUrl = null })
     }
-}
-
-@Composable
-fun TrendingScreen(baseUrl: String, onRows: (List<VideoRow>) -> Unit, onError: (String?) -> Unit, onBusy: (Boolean) -> Unit, onPlay: (String) -> Unit) {
-    LaunchedEffect(baseUrl) {
-        onBusy(true)
-        try {
-            val json = withContext(Dispatchers.IO) { trendingVideos(baseUrl, "RU") }
-            onRows(parseRows(json))
-        } catch (e: Exception) {
-            onError(e.message ?: e.toString())
-        }
-        onBusy(false)
-    }
-    VideoList(rows, onPlay)
-}
-
-@Composable
-fun PlayerDialog(url: String, onDismiss: () -> Unit) {
-    val context = LocalContext.current
-    val player = remember {
-        ExoPlayer.Builder(context)
-            .build()
-            .apply {
-                setMediaItem(androidx.media3.common.MediaItem.fromUri(url))
-                prepare()
-                playWhenReady = true
-            }
-    }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(onClick = {
-                player.release()
-                onDismiss()
-            }) { Text("Закрыть") }
-        },
-        text = {
-            AndroidView(
-                factory = { ctx -> PlayerView(ctx) },
-                update = { view -> view.player = player },
-                modifier = Modifier.fillMaxWidth().height(220.dp),
-            )
-        },
-    )
 }
 
 @Composable
@@ -214,6 +187,34 @@ fun VideoList(rows: List<VideoRow>, onPlay: (String) -> Unit) {
     }
 }
 
-fun scopeLaunch(block: suspend () -> Unit) {
-    kotlinx.coroutines.CoroutineScope(Dispatchers.Main).launch { block() }
+@Composable
+fun PlayerDialog(url: String, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val player = remember(url) {
+        ExoPlayer.Builder(context).build().apply {
+            setMediaItem(MediaItem.fromUri(url))
+            prepare()
+            playWhenReady = true
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = {
+            player.release()
+            onDismiss()
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                player.release()
+                onDismiss()
+            }) { Text("Закрыть") }
+        },
+        text = {
+            AndroidView(
+                factory = { ctx -> PlayerView(ctx) },
+                update = { view -> view.player = player },
+                modifier = Modifier.fillMaxWidth().height(220.dp),
+            )
+        },
+    )
 }
