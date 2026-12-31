@@ -1,5 +1,6 @@
 //! Клиент Piped API: поиск видео и метаданные стримов.
 
+use crate::playlist::PlaylistDetails;
 use serde::{Deserialize, Serialize};
 
 /// Минимальный клиент Piped-инстанса.
@@ -34,6 +35,20 @@ impl PipedClient {
     /// Метаданные и список стримов видео: GET /streams/{id}
     pub fn video(&self, id: &str) -> Result<VideoStreams, Box<dyn std::error::Error>> {
         let url = format!("{}/streams/{}", self.base_url, id);
+        let res = self.agent.get(&url).call()?;
+        Ok(res.into_json()?)
+    }
+
+    /// Тренды в регионе (ISO-код страны, например "RU").
+    pub fn trending(&self, region: &str) -> Result<Vec<StreamItem>, Box<dyn std::error::Error>> {
+        let url = format!("{}/trending?region={}", self.base_url, urlencode(region));
+        let res = self.agent.get(&url).call()?;
+        Ok(res.into_json()?)
+    }
+
+    /// Плейлист по ID: метаданные и видео.
+    pub fn playlist(&self, id: &str) -> Result<PlaylistDetails, Box<dyn std::error::Error>> {
+        let url = format!("{}/playlists/{}", self.base_url, urlencode(id));
         let res = self.agent.get(&url).call()?;
         Ok(res.into_json()?)
     }
@@ -118,4 +133,3 @@ mod tests {
         assert_eq!(urlencode("hello world"), "hello%20world");
     }
 }
-

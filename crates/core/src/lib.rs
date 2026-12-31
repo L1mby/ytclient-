@@ -1,6 +1,7 @@
 pub mod api;
 pub mod config;
 pub mod ffi;
+pub mod playlist;
 pub mod proxy;
 pub mod strategy;
 

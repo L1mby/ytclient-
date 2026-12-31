@@ -36,3 +36,23 @@ pub fn get_video_details(base_url: String, id: String) -> Result<String, CoreErr
         .map_err(|e| CoreError::Network(e.to_string()))?;
     serde_json::to_string(&resp).map_err(|e| CoreError::Parse(e.to_string()))
 }
+
+/// Тренды в регионе (ISO-код страны, например "RU"), возвращает JSON.
+#[uniffi::export]
+pub fn trending_videos(base_url: String, region: String) -> Result<String, CoreError> {
+    let client = PipedClient::new(&base_url);
+    let items = client
+        .trending(&region)
+        .map_err(|e| CoreError::Network(e.to_string()))?;
+    serde_json::to_string(&items).map_err(|e| CoreError::Parse(e.to_string()))
+}
+
+/// Плейлист по ID: метаданные и видео, возвращает JSON.
+#[uniffi::export]
+pub fn get_playlist(base_url: String, id: String) -> Result<String, CoreError> {
+    let client = PipedClient::new(&base_url);
+    let resp = client
+        .playlist(&id)
+        .map_err(|e| CoreError::Network(e.to_string()))?;
+    serde_json::to_string(&resp).map_err(|e| CoreError::Parse(e.to_string()))
+}
