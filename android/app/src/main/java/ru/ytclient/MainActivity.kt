@@ -159,8 +159,12 @@ fun YtApp() {
             LinearProgressIndicator(Modifier.fillMaxWidth())
         }
 
-        error?.let {
-            Text(it, color = MaterialTheme.colorScheme.error, Modifier.padding(8.dp))
+        error?.let { err ->
+            Text(
+                text = err,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(8.dp),
+            )
         }
 
         VideoList(rows) { id -> play(id) }
