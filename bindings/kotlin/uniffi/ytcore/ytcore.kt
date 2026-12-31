@@ -721,6 +721,8 @@ internal interface UniffiForeignFutureCompleteVoid : com.sun.jna.Callback {
 
 
 
+
+
 // For large crates we prevent `MethodTooLargeException` (see #2340)
 // N.B. the name of the extension is very misleading, since it is 
 // rather `InterfaceTooLargeException`, caused by too many methods 
@@ -741,6 +743,8 @@ internal interface IntegrityCheckingUniffiLib : Library {
 fun uniffi_ytcore_checksum_func_get_playlist(
 ): Short
 fun uniffi_ytcore_checksum_func_get_video_details(
+): Short
+fun uniffi_ytcore_checksum_func_proxy_args(
 ): Short
 fun uniffi_ytcore_checksum_func_search_videos(
 ): Short
@@ -796,6 +800,8 @@ internal interface UniffiLib : Library {
 fun uniffi_ytcore_fn_func_get_playlist(`baseUrl`: RustBuffer.ByValue,`id`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 fun uniffi_ytcore_fn_func_get_video_details(`baseUrl`: RustBuffer.ByValue,`id`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_ytcore_fn_func_proxy_args(`configJson`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 fun uniffi_ytcore_fn_func_search_videos(`baseUrl`: RustBuffer.ByValue,`query`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
@@ -934,6 +940,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_ytcore_checksum_func_get_video_details() != 27876.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_ytcore_checksum_func_proxy_args() != 15568.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_ytcore_checksum_func_search_videos() != 9607.toShort()) {
@@ -1160,6 +1169,34 @@ public object FfiConverterTypeCoreError : FfiConverterRustBuffer<CoreException> 
     }
 
 }
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceString: FfiConverterRustBuffer<List<kotlin.String>> {
+    override fun read(buf: ByteBuffer): List<kotlin.String> {
+        val len = buf.getInt()
+        return List<kotlin.String>(len) {
+            FfiConverterString.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<kotlin.String>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterString.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<kotlin.String>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterString.write(it, buf)
+        }
+    }
+}
         /**
          * Версия ядра.
          */ fun `coreVersion`(): kotlin.String {
@@ -1193,6 +1230,19 @@ public object FfiConverterTypeCoreError : FfiConverterRustBuffer<CoreException> 
     uniffiRustCallWithError(CoreException) { _status ->
     UniffiLib.INSTANCE.uniffi_ytcore_fn_func_get_video_details(
         FfiConverterString.lower(`baseUrl`),FfiConverterString.lower(`id`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Строит аргументы CLI byedpi из JSON-конфигурации прокси.
+         */
+    @Throws(CoreException::class) fun `proxyArgs`(`configJson`: kotlin.String): List<kotlin.String> {
+            return FfiConverterSequenceString.lift(
+    uniffiRustCallWithError(CoreException) { _status ->
+    UniffiLib.INSTANCE.uniffi_ytcore_fn_func_proxy_args(
+        FfiConverterString.lower(`configJson`),_status)
 }
     )
     }
