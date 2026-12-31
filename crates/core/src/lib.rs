@@ -1,10 +1,13 @@
 pub mod api;
 pub mod config;
-pub mod strategy;
+pub mod ffi;
 pub mod proxy;
-pub mod autotest;
+pub mod strategy;
+
+// Единая точка входа FFI: макрос генерирует scaffolding для всех #[uniffi::export].
+uniffi::setup_scaffolding!();
 
 pub use api::PipedClient;
 pub use config::ProxyConfig;
-pub use strategy::{DesyncMode, StrategyProfile};
 pub use proxy::ProxyManager;
+pub use strategy::{DesyncMode, StrategyProfile};

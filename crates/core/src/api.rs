@@ -1,6 +1,6 @@
 //! Клиент Piped API: поиск видео и метаданные стримов.
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 /// Минимальный клиент Piped-инстанса.
 pub struct PipedClient {
@@ -39,13 +39,13 @@ impl PipedClient {
     }
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SearchResponse {
     pub items: Vec<StreamItem>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StreamItem {
     pub url: String,
@@ -56,7 +56,7 @@ pub struct StreamItem {
     pub thumbnail: Option<String>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct VideoStreams {
     pub title: String,
@@ -67,7 +67,7 @@ pub struct VideoStreams {
     pub video_streams: Vec<MediaStream>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MediaStream {
     pub url: String,
