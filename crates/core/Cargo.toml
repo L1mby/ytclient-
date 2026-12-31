@@ -1,0 +1,11 @@
+[package]
+name = "ytcore"
+version = "0.1.0"
+edition = "2021"
+description = "Rust-ядро YouTube-клиента: Piped API, конфигурация прокси, стратегии обхода DPI"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ureq = { version = "2", features = ["json", "tls"] }
+
