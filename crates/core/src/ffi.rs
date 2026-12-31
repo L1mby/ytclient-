@@ -56,3 +56,11 @@ pub fn get_playlist(base_url: String, id: String) -> Result<String, CoreError> {
         .map_err(|e| CoreError::Network(e.to_string()))?;
     serde_json::to_string(&resp).map_err(|e| CoreError::Parse(e.to_string()))
 }
+
+/// Строит аргументы CLI byedpi из JSON-конфигурации прокси.
+#[uniffi::export]
+pub fn proxy_args(config_json: String) -> Result<Vec<String>, CoreError> {
+    let cfg: crate::config::ProxyConfig = serde_json::from_str(&config_json)
+        .map_err(|e| CoreError::Parse(e.to_string()))?;
+    Ok(cfg.byedpi_args())
+}

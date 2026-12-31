@@ -717,6 +717,10 @@ internal interface UniffiForeignFutureCompleteVoid : com.sun.jna.Callback {
 
 
 
+
+
+
+
 // For large crates we prevent `MethodTooLargeException` (see #2340)
 // N.B. the name of the extension is very misleading, since it is 
 // rather `InterfaceTooLargeException`, caused by too many methods 
@@ -734,9 +738,13 @@ internal interface IntegrityCheckingUniffiLib : Library {
     // Integrity check functions only
     fun uniffi_ytcore_checksum_func_core_version(
 ): Short
+fun uniffi_ytcore_checksum_func_get_playlist(
+): Short
 fun uniffi_ytcore_checksum_func_get_video_details(
 ): Short
 fun uniffi_ytcore_checksum_func_search_videos(
+): Short
+fun uniffi_ytcore_checksum_func_trending_videos(
 ): Short
 fun ffi_ytcore_uniffi_contract_version(
 ): Int
@@ -785,9 +793,13 @@ internal interface UniffiLib : Library {
     // FFI functions
     fun uniffi_ytcore_fn_func_core_version(uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
+fun uniffi_ytcore_fn_func_get_playlist(`baseUrl`: RustBuffer.ByValue,`id`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
 fun uniffi_ytcore_fn_func_get_video_details(`baseUrl`: RustBuffer.ByValue,`id`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 fun uniffi_ytcore_fn_func_search_videos(`baseUrl`: RustBuffer.ByValue,`query`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_ytcore_fn_func_trending_videos(`baseUrl`: RustBuffer.ByValue,`region`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 fun ffi_ytcore_rustbuffer_alloc(`size`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
@@ -918,10 +930,16 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_ytcore_checksum_func_core_version() != 25410.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_ytcore_checksum_func_get_playlist() != 10958.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_ytcore_checksum_func_get_video_details() != 27876.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_ytcore_checksum_func_search_videos() != 9607.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_ytcore_checksum_func_trending_videos() != 1523.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
 }
@@ -1155,6 +1173,19 @@ public object FfiConverterTypeCoreError : FfiConverterRustBuffer<CoreException> 
     
 
         /**
+         * Плейлист по ID: метаданные и видео, возвращает JSON.
+         */
+    @Throws(CoreException::class) fun `getPlaylist`(`baseUrl`: kotlin.String, `id`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCallWithError(CoreException) { _status ->
+    UniffiLib.INSTANCE.uniffi_ytcore_fn_func_get_playlist(
+        FfiConverterString.lower(`baseUrl`),FfiConverterString.lower(`id`),_status)
+}
+    )
+    }
+    
+
+        /**
          * Метаданные и стримы видео по ID, возвращает JSON.
          */
     @Throws(CoreException::class) fun `getVideoDetails`(`baseUrl`: kotlin.String, `id`: kotlin.String): kotlin.String {
@@ -1175,6 +1206,19 @@ public object FfiConverterTypeCoreError : FfiConverterRustBuffer<CoreException> 
     uniffiRustCallWithError(CoreException) { _status ->
     UniffiLib.INSTANCE.uniffi_ytcore_fn_func_search_videos(
         FfiConverterString.lower(`baseUrl`),FfiConverterString.lower(`query`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Тренды в регионе (ISO-код страны, например "RU"), возвращает JSON.
+         */
+    @Throws(CoreException::class) fun `trendingVideos`(`baseUrl`: kotlin.String, `region`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCallWithError(CoreException) { _status ->
+    UniffiLib.INSTANCE.uniffi_ytcore_fn_func_trending_videos(
+        FfiConverterString.lower(`baseUrl`),FfiConverterString.lower(`region`),_status)
 }
     )
     }
